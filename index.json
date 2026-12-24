@@ -1,16 +1,16 @@
 [
   {
-    "name": "漫小肆韓漫",
+    "name": "漫小肆韩漫",
     "fileName": "jjmhw.js",
     "key": "jjmhw",
-    "version": "1.0.8",
-    "description": "漫小肆韓漫漫画源"
+    "version": "1.0.10",
+    "description": "漫小肆韩漫漫画源"
   },
   {
     "name": "开心看漫画",
     "fileName": "kxmanhua.js",
     "key": "kxmanhua",
-    "version": "1.0.1",
+    "version": "1.0.3",
     "description": "开心看漫画源，支持分类、搜索、详情和阅读"
   },
   {
@@ -19,5 +19,12 @@
     "key": "baozi",
     "version": "1.2.6",
     "description": "包子漫画源，支持分类、搜索、收藏和阅读"
+  },
+  {
+    "name": "肉漫屋",
+    "fileName": "roum30.js",
+    "key": "roum30",
+    "version": "1.0.1",
+    "description": "肉漫屋漫画源，支持分类、搜索、详情和阅读"
   }
 ]
