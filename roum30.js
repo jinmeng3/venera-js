@@ -56,7 +56,7 @@ function roumToSimplified(text) {
 class Roum30 extends ComicSource {
   name = "肉漫屋";
   key = "roum30";
-  version = "1.0.1";
+  version = "1.0.2";
   minAppVersion = "1.0.0";
   url = "https://raw.githubusercontent.com/jinmeng3/venera-js/main/roum30.js";
   baseUrl = "https://roum30.xyz";
@@ -285,14 +285,34 @@ class Roum30 extends ComicSource {
       }
     },
 
-    onImageLoad: (url) => ({
-      url,
-      headers: {
+    onImageLoad: (url) => {
+      const headers = {
         "User-Agent": this.userAgent,
         Referer: this.baseUrl + "/",
         Accept: "image/avif,image/webp,image/*,*/*;q=0.8",
-      },
-    }),
+      };
+      if (!url.includes("/sr:1/")) return { url, headers };
+      const encodedPath = url.split("/").pop()?.split(".").slice(0, -1).join(".") || "";
+      const imagePath = Convert.decodeUtf8(Convert.decodeBase64(encodedPath));
+      const hash = Convert.hexEncode(Convert.md5(Convert.encodeUtf8(imagePath)));
+      const sliceCount = parseInt(hash.slice(-2), 16) % 10 + 5;
+      const modifyImage = `function modifyImage(image) {
+  const count = ${sliceCount};
+  const stripHeight = Math.floor(image.height / count);
+  const remainder = image.height % count;
+  const output = Image.empty(image.width, image.height);
+  for (let index = 0; index < count; index++) {
+    let sourceHeight = stripHeight;
+    let destinationY = stripHeight * index;
+    const sourceY = image.height - stripHeight * (index + 1) - remainder;
+    if (index === 0) sourceHeight += remainder;
+    else destinationY += remainder;
+    output.fillImageRangeAt(0, destinationY, image, 0, sourceY, image.width, sourceHeight);
+  }
+  return output;
+};`;
+      return { url, headers, modifyImage };
+    },
 
     link: {
       domains: ["roum30.xyz"],
