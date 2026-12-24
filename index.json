@@ -3,14 +3,14 @@
     "name": "漫小肆韓漫",
     "fileName": "jjmhw.js",
     "key": "jjmhw",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "description": "漫小肆韓漫漫画源"
   },
   {
     "name": "开心看漫画",
     "fileName": "kxmanhua.js",
     "key": "kxmanhua",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "开心看漫画源，支持分类、搜索、详情和阅读"
   },
   {
