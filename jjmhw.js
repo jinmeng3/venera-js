@@ -1,11 +1,25 @@
 class Jjmhw extends ComicSource {
   name = "漫小肆韓漫";
   key = "jjmhw";
-  version = "1.0.7";
+  version = "1.0.8";
   minAppVersion = "1.0.0";
   url = "https://raw.githubusercontent.com/jinmeng3/venera-js/main/jjmhw.js";
   baseUrl = "https://www.jjmhw9.top";
   userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+  resolveUrl(value) {
+    const path = value?.trim();
+    if (!path) return "";
+    const colon = path.indexOf(":");
+    const firstSlash = path.indexOf("/");
+    if (colon > 0 && (firstSlash < 0 || colon < firstSlash)) return path;
+    const scheme = this.baseUrl.slice(0, this.baseUrl.indexOf(":") + 1);
+    if (path.startsWith("//")) return `${scheme}${path}`;
+    const authorityEnd = this.baseUrl.indexOf("/", this.baseUrl.indexOf("://") + 3);
+    const origin = authorityEnd < 0 ? this.baseUrl : this.baseUrl.slice(0, authorityEnd);
+    const base = this.baseUrl.endsWith("/") ? this.baseUrl.slice(0, -1) : this.baseUrl;
+    return path.startsWith("/") ? `${origin}${path}` : `${base}/${path}`;
+  }
 
   parseComic(element) {
     const link = element.querySelector(".mh-item-detali .title a")
@@ -22,7 +36,7 @@ class Jjmhw extends ComicSource {
     return {
       id,
       title,
-      cover: cover ? new URL(cover, this.baseUrl).href : "",
+      cover: this.resolveUrl(cover),
       description: element.querySelector(".chapter")?.text.trim() || "",
     };
   }
@@ -174,7 +188,7 @@ class Jjmhw extends ComicSource {
         const updateTime = info.querySelectorAll(".tip .block").map((node) => node.text.trim()).find((text) => /\d{4}-\d{2}-\d{2}/.test(text))?.match(/\d{4}-\d{2}-\d{2}/)?.[0] || "";
         return new ComicDetails({
           title,
-          cover: cover ? new URL(cover, this.baseUrl).href : "",
+          cover: this.resolveUrl(cover),
           description,
           tags: { 作者: author ? [author] : [], 标签: tags },
           chapters,
@@ -196,7 +210,7 @@ class Jjmhw extends ComicSource {
       try {
         const images = document.querySelectorAll(".comicpage img").map((image) => {
           const url = image.attributes["data-original"] || image.attributes.src;
-          return url ? new URL(url, this.baseUrl).href : "";
+          return this.resolveUrl(url);
         }).filter(Boolean);
         if (!images.length) throw new Error("漫小肆韓漫：章节没有找到正文图片。");
         return { images };
