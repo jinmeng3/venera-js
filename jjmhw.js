@@ -1,7 +1,7 @@
 class Jjmhw extends ComicSource {
   name = "漫小肆韓漫";
   key = "jjmhw";
-  version = "1.0.0";
+  version = "1.0.1";
   minAppVersion = "1.0.0";
   url = "https://cdn.jsdelivr.net/gh/jinmeng3/venera-js@main/jjmhw.js";
   baseUrl = "https://www.jjmhw9.top";
@@ -25,7 +25,10 @@ class Jjmhw extends ComicSource {
       title: "漫小肆韓漫",
       type: "singlePageWithMultiPart",
       load: async () => {
-        const response = await Network.get(this.baseUrl + "/");
+        const response = await Network.get(this.baseUrl + "/", {
+          "User-Agent": this.userAgent,
+          Referer: this.baseUrl + "/",
+        });
         if (response.status !== 200) throw new Error(`漫小肆韓漫：首页请求失败（HTTP ${response.status}）。`);
         const document = new HtmlDocument(response.body);
         try {
@@ -61,7 +64,10 @@ class Jjmhw extends ComicSource {
       const area = regions[options[0]] || "-1";
       const end = progress[options[1]] || "-1";
       const url = `${this.baseUrl}/booklist?tag=${encodeURIComponent(param)}&area=${area}&end=${end}&page=${page}`;
-      const response = await Network.get(url);
+      const response = await Network.get(url, {
+        "User-Agent": this.userAgent,
+        Referer: this.baseUrl + "/",
+      });
       if (response.status !== 200) throw new Error(`漫小肆韓漫：分类列表请求失败（HTTP ${response.status}）。`);
       const document = new HtmlDocument(response.body);
       try {
@@ -85,7 +91,10 @@ class Jjmhw extends ComicSource {
   search = {
     load: async (keyword, options, page) => {
       const url = `${this.baseUrl}/search?keyword=${encodeURIComponent(keyword)}&page=${page}`;
-      const response = await Network.get(url);
+      const response = await Network.get(url, {
+        "User-Agent": this.userAgent,
+        Referer: this.baseUrl + "/",
+      });
       if (response.status !== 200) throw new Error(`漫小肆韓漫：搜索失败（HTTP ${response.status}）。`);
       const document = new HtmlDocument(response.body);
       try {
@@ -104,7 +113,10 @@ class Jjmhw extends ComicSource {
 
   comic = {
     loadInfo: async (id) => {
-      const response = await Network.get(`${this.baseUrl}/book/${encodeURIComponent(id)}`);
+      const response = await Network.get(`${this.baseUrl}/book/${encodeURIComponent(id)}`, {
+        "User-Agent": this.userAgent,
+        Referer: this.baseUrl + "/",
+      });
       if (response.status !== 200) throw new Error(`漫小肆韓漫：详情页请求失败（HTTP ${response.status}）。`);
       const document = new HtmlDocument(response.body);
       try {
