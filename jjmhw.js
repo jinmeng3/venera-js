@@ -1,9 +1,9 @@
 class Jjmhw extends ComicSource {
   name = "漫小肆韓漫";
   key = "jjmhw";
-  version = "1.0.1";
+  version = "1.0.2";
   minAppVersion = "1.0.0";
-  url = "https://cdn.jsdelivr.net/gh/jinmeng3/venera-js@main/jjmhw.js";
+  url = "https://gh.koful.cyou/https://github.com/jinmeng3/venera-js/blob/main/jjmhw.js";
   baseUrl = "https://www.jjmhw9.top";
   userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
