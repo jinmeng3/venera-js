@@ -1,0 +1,171 @@
+class Jjmhw extends ComicSource {
+  name = "漫小肆韓漫";
+  key = "jjmhw";
+  version = "1.0.0";
+  minAppVersion = "1.0.0";
+  baseUrl = "https://www.jjmhw9.top";
+  userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+  parseComic(element) {
+    const link = element.querySelector(".mh-item-detali .title a") || element.querySelector('a[href*="/book/"]');
+    if (!link) throw new Error("漫画卡片缺少详情链接。");
+    const coverNode = element.querySelector(".mh-cover");
+    const cover = coverNode?.attributes.style?.match(/url\(["']?(.*?)["']?\)/)?.[1] || "";
+    return {
+      id: link.attributes.href.split("/").filter(Boolean).pop(),
+      title: link.text.trim(),
+      cover: cover ? new URL(cover, this.baseUrl).href : "",
+      description: element.querySelector(".chapter")?.text.trim() || "",
+    };
+  }
+
+  explore = [
+    {
+      title: "漫小肆韓漫",
+      type: "singlePageWithMultiPart",
+      load: async () => {
+        const response = await Network.get(this.baseUrl + "/");
+        if (response.status !== 200) throw new Error(`漫小肆韓漫：首页请求失败（HTTP ${response.status}）。`);
+        const document = new HtmlDocument(response.body);
+        try {
+          const comics = document.querySelectorAll(".mh-item").map((item) => {
+            try { return this.parseComic(item); } catch (_) { return null; }
+          }).filter(Boolean);
+          if (!comics.length) throw new Error("漫小肆韓漫：首页没有可识别的漫画列表。");
+          return { 最近更新: comics };
+        } finally {
+          document.dispose();
+        }
+      },
+    },
+  ];
+
+  category = {
+    title: "漫小肆韓漫",
+    parts: [
+      {
+        name: "题材",
+        type: "fixed",
+        categories: ["全部", "青春", "性感", "长腿", "多人", "御姐", "巨乳", "新婚", "媳妇", "暧昧", "清纯", "调教", "少妇", "风骚", "同居", "淫乱", "好友", "女神", "诱惑", "偷情", "出轨", "正妹", "家教"],
+        itemType: "category",
+        categoryParams: ["全部", "青春", "性感", "长腿", "多人", "御姐", "巨乳", "新婚", "媳妇", "暧昧", "清纯", "调教", "少妇", "风骚", "同居", "淫乱", "好友", "女神", "诱惑", "偷情", "出轨", "正妹", "家教"],
+      },
+    ],
+  };
+
+  categoryComics = {
+    load: async (category, param, options, page) => {
+      const regions = { all: "-1", korea: "1", japan: "2", taiwan: "3" };
+      const progress = { all: "-1", ongoing: "0", completed: "1" };
+      const area = regions[options[0]] || "-1";
+      const end = progress[options[1]] || "-1";
+      const url = `${this.baseUrl}/booklist?tag=${encodeURIComponent(param)}&area=${area}&end=${end}&page=${page}`;
+      const response = await Network.get(url);
+      if (response.status !== 200) throw new Error(`漫小肆韓漫：分类列表请求失败（HTTP ${response.status}）。`);
+      const document = new HtmlDocument(response.body);
+      try {
+        const comics = document.querySelectorAll(".mh-item").map((item) => {
+          try { return this.parseComic(item); } catch (_) { return null; }
+        }).filter(Boolean);
+        const pages = document.querySelectorAll('a[href*="page="]')
+          .map((link) => Number(link.attributes.href.match(/[?&]page=(\d+)/)?.[1] || 0))
+          .filter((value) => value > 0);
+        return { comics, maxPage: pages.length ? Math.max(...pages) : page };
+      } finally {
+        document.dispose();
+      }
+    },
+    optionList: [
+      { options: ["all-全部", "korea-韩国", "japan-日本", "taiwan-台湾"] },
+      { options: ["all-全部", "ongoing-连载", "completed-完结"] },
+    ],
+  };
+
+  search = {
+    load: async (keyword, options, page) => {
+      const url = `${this.baseUrl}/search?keyword=${encodeURIComponent(keyword)}&page=${page}`;
+      const response = await Network.get(url);
+      if (response.status !== 200) throw new Error(`漫小肆韓漫：搜索失败（HTTP ${response.status}）。`);
+      const document = new HtmlDocument(response.body);
+      try {
+        const comics = document.querySelectorAll(".mh-item").map((item) => {
+          try { return this.parseComic(item); } catch (_) { return null; }
+        }).filter(Boolean);
+        const pageLinks = document.querySelectorAll('a[href*="page="]');
+        const pages = pageLinks.map((link) => Number(link.attributes.href.match(/[?&]page=(\d+)/)?.[1] || 0)).filter(Number.isFinite);
+        return { comics, maxPage: pages.length ? Math.max(...pages) : page };
+      } finally {
+        document.dispose();
+      }
+    },
+    optionList: [],
+  };
+
+  comic = {
+    loadInfo: async (id) => {
+      const response = await Network.get(`${this.baseUrl}/book/${encodeURIComponent(id)}`);
+      if (response.status !== 200) throw new Error(`漫小肆韓漫：详情页请求失败（HTTP ${response.status}）。`);
+      const document = new HtmlDocument(response.body);
+      try {
+        const info = document.querySelector(".banner_detail_form .info");
+        const title = info?.querySelector("h1")?.text.trim();
+        if (!title) throw new Error("漫小肆韓漫：详情页未找到漫画标题。");
+        const cover = document.querySelector(".banner_detail_form .cover img")?.attributes.src || "";
+        const subtitles = info.querySelectorAll(".subtitle").map((node) => node.text.trim());
+        const author = subtitles.find((text) => text.startsWith("作者："))?.replace(/^作者：/, "") || "";
+        const description = info.querySelector(".content")?.text.trim() || "";
+        const tags = info.querySelectorAll('p.tip a[href*="tag="]').map((node) => node.text.trim()).filter(Boolean);
+        const chapters = new Map();
+        document.querySelectorAll("#detail-list-select a[href^='/chapter/']").forEach((node) => {
+          const chapterId = node.attributes.href.match(/\/chapter\/([^/?#]+)/)?.[1];
+          if (chapterId) chapters.set(chapterId, node.text.trim());
+        });
+        if (!chapters.size) throw new Error("漫小肆韓漫：详情页未找到章节目录。");
+        const updateTime = info.querySelectorAll(".tip .block").map((node) => node.text.trim()).find((text) => /\d{4}-\d{2}-\d{2}/.test(text))?.match(/\d{4}-\d{2}-\d{2}/)?.[0] || "";
+        return new ComicDetails({
+          title,
+          cover: cover ? new URL(cover, this.baseUrl).href : "",
+          description,
+          tags: { 作者: author ? [author] : [], 标签: tags },
+          chapters,
+          updateTime,
+          url: `${this.baseUrl}/book/${encodeURIComponent(id)}`,
+        });
+      } finally {
+        document.dispose();
+      }
+    },
+
+    loadEp: async (comicId, epId) => {
+      const response = await Network.get(`${this.baseUrl}/chapter/${encodeURIComponent(epId)}`, {
+        "User-Agent": this.userAgent,
+        Referer: this.baseUrl + "/",
+      });
+      if (response.status !== 200) throw new Error(`漫小肆韓漫：章节请求失败（HTTP ${response.status}）。`);
+      const document = new HtmlDocument(response.body);
+      try {
+        const images = document.querySelectorAll(".comicpage img").map((image) => {
+          const url = image.attributes["data-original"] || image.attributes.src;
+          return url ? new URL(url, this.baseUrl).href : "";
+        }).filter(Boolean);
+        if (!images.length) throw new Error("漫小肆韓漫：章节没有找到正文图片。");
+        return { images };
+      } finally {
+        document.dispose();
+      }
+    },
+
+    onImageLoad: (url) => ({
+      url,
+      headers: {
+        "User-Agent": this.userAgent,
+        Referer: this.baseUrl + "/",
+      },
+    }),
+
+    link: {
+      domains: ["jjmhw9.top"],
+      linkToId: (url) => url.match(/\/book\/([^/?#]+)/)?.[1] || null,
+    },
+  };
+}
