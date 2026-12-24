@@ -1,14 +1,16 @@
 class Jjmhw extends ComicSource {
   name = "漫小肆韓漫";
   key = "jjmhw";
-  version = "1.0.5";
+  version = "1.0.6";
   minAppVersion = "1.0.0";
   url = "https://raw.githubusercontent.com/jinmeng3/venera-js/main/jjmhw.js";
   baseUrl = "https://www.jjmhw9.top";
   userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
   parseComic(element) {
-    const link = element.querySelector(".mh-item-detali .title a") || element.querySelector('a[href*="/book/"]');
+    const link = element.querySelector(".mh-item-detali .title a")
+      || (element.attributes.href?.includes("/book/") ? element : null)
+      || element.querySelector('a[href*="/book/"]');
     if (!link) throw new Error("漫画卡片缺少详情链接。");
     const id = link.attributes.href.trim().match(/\/book\/([^/?#]+)/)?.[1];
     if (!id) throw new Error("漫画卡片的详情链接无效。");
@@ -38,9 +40,9 @@ class Jjmhw extends ComicSource {
         const document = new HtmlDocument(response.body);
         try {
           const desktopItems = document.querySelectorAll(".mh-item");
-          const items = desktopItems.length
-            ? desktopItems
-            : document.querySelectorAll(".manga-list li").filter((item) => item.querySelector('a[href*="/book/"]'));
+          const mobileItems = document.querySelectorAll(".manga-list li").filter((item) => item.querySelector('a[href*="/book/"]'));
+          const bookLinks = document.querySelectorAll('a[href*="/book/"]');
+          const items = desktopItems.length ? desktopItems : mobileItems.length ? mobileItems : bookLinks;
           const seen = new Set();
           const comics = items.map((item) => {
             try { return this.parseComic(item); } catch (_) { return null; }
@@ -51,8 +53,8 @@ class Jjmhw extends ComicSource {
           });
           if (!comics.length) {
             const title = document.querySelector("title")?.text.trim() || "(无标题)";
-            const preview = document.querySelector("body")?.text.trim().replace(/\\s+/g, " ").slice(0, 100) || "(空页面)";
-            throw new Error(`漫小肆韓漫：首页没有可识别的漫画列表（HTTP ${response.status}，标题：${title}，页面内容：${preview}）。`);
+            const preview = document.querySelector("body")?.text.trim().slice(0, 100) || "(空页面)";
+            throw new Error(`漫小肆韓漫：首页没有可识别的漫画列表（HTTP ${response.status}，标题：${title}，卡片数：.mh-item=${desktopItems.length}、.manga-list li=${mobileItems.length}、/book/链接=${bookLinks.length}，响应字符数：${response.body.length}，页面内容：${preview}）。`);
           }
           return { 最近更新: comics };
         } finally {
