@@ -56,7 +56,7 @@ function roumToSimplified(text) {
 class Roum30 extends ComicSource {
   name = "肉漫屋";
   key = "roum30";
-  version = "1.0.4";
+  version = "1.0.5";
   minAppVersion = "1.0.0";
   url = "https://raw.githubusercontent.com/jinmeng3/venera-js/main/roum30.js";
   settings = {
@@ -73,6 +73,24 @@ class Roum30 extends ComicSource {
         { value: "oldest", text: "最早章节在前" },
       ],
       default: "newest",
+    },
+    downloadThreads: {
+      title: "离线下载并发数",
+      type: "select",
+      options: [
+        { value: "global", text: "跟随全局设置" },
+        ...Array.from({ length: 16 }, (_, index) => ({ value: index + 1, text: String(index + 1) })),
+      ],
+      default: "global",
+    },
+    preloadImageCount: {
+      title: "阅读预加载图片数",
+      type: "select",
+      options: [
+        { value: "global", text: "跟随全局设置" },
+        ...Array.from({ length: 16 }, (_, index) => ({ value: index + 1, text: String(index + 1) })),
+      ],
+      default: "global",
     },
   };
 
