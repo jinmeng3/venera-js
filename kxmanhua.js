@@ -54,7 +54,7 @@ function kxToSimplified(text) {
 class Kxmanhua extends ComicSource {
   name = "开心看漫画";
   key = "kxmanhua";
-  version = "1.0.4";
+  version = "1.0.5";
   minAppVersion = "1.0.0";
   url = "https://raw.githubusercontent.com/jinmeng3/venera-js/main/kxmanhua.js";
   settings = {
@@ -62,6 +62,15 @@ class Kxmanhua extends ComicSource {
       title: "自定义网站根地址",
       type: "input",
       default: "https://kxmanhua.com",
+    },
+    chapter_order: {
+      title: "章节顺序",
+      type: "select",
+      options: [
+        { value: "newest", text: "最新章节在前" },
+        { value: "oldest", text: "最早章节在前" },
+      ],
+      default: "newest",
     },
   };
 
@@ -162,6 +171,32 @@ class Kxmanhua extends ComicSource {
         }
       },
     },
+    {
+      title: "排行榜",
+      type: "singlePageWithMultiPart",
+      load: async () => {
+        const response = await Network.get(this.baseUrl + "/manga/rank", this.requestHeaders);
+        if (response.status !== 200) throw new Error(`开心看漫画：排行榜请求失败（HTTP ${response.status}）。`);
+        const document = new HtmlDocument(response.body);
+        try {
+          const sections = {};
+          for (const heading of document.querySelectorAll(".trending__product .section-title h4")) {
+            const title = kxToSimplified(heading.text.trim());
+            let container = heading.parent;
+            while (container && !container.querySelectorAll(".product__sidebar__view__item").length) container = container.parent;
+            if (!container) continue;
+            const comics = container.querySelectorAll(".product__sidebar__view__item").map((item) => {
+              try { return this.parseComic(item); } catch (_) { return null; }
+            }).filter(Boolean);
+            if (title && comics.length) sections[title] = comics;
+          }
+          if (!Object.keys(sections).length) throw new Error("开心看漫画：排行榜没有可识别的漫画列表。");
+          return sections;
+        } finally {
+          document.dispose();
+        }
+      },
+    },
   ];
 
   category = {
@@ -244,12 +279,19 @@ class Kxmanhua extends ComicSource {
           if (href) chapters.set(this.resolveUrl(href), kxToSimplified(node.text.trim()));
         });
         if (!chapters.size) throw new Error("开心看漫画：详情页未找到章节目录。");
+        if (this.loadSetting("chapter_order") === "oldest") {
+          const ordered = Array.from(chapters.entries()).reverse();
+          chapters.clear();
+          for (const [chapterId, chapterTitle] of ordered) chapters.set(chapterId, chapterTitle);
+        }
+        const score = document.querySelector(".anime__details__rating span")?.text.match(/([0-9]+([.][0-9]+)?)/)?.[1];
         return new ComicDetails({
           title: kxToSimplified(title),
           cover: this.resolveUrl(cover),
           description: kxToSimplified(synopsis),
           tags: { 作者: author ? [kxToSimplified(author)] : [], 分类: category ? [kxToSimplified(category)] : [], 标签: tags.map(kxToSimplified) },
           chapters,
+          stars: score === undefined ? undefined : Number(score),
           updateTime: updateText,
           url: `${this.baseUrl}/manga/${encodeURIComponent(id)}`,
         });

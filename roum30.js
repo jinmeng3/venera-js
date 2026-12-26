@@ -56,7 +56,7 @@ function roumToSimplified(text) {
 class Roum30 extends ComicSource {
   name = "肉漫屋";
   key = "roum30";
-  version = "1.0.3";
+  version = "1.0.4";
   minAppVersion = "1.0.0";
   url = "https://raw.githubusercontent.com/jinmeng3/venera-js/main/roum30.js";
   settings = {
@@ -64,6 +64,15 @@ class Roum30 extends ComicSource {
       title: "自定义网站根地址",
       type: "input",
       default: "https://roum30.xyz",
+    },
+    chapter_order: {
+      title: "章节顺序",
+      type: "select",
+      options: [
+        { value: "newest", text: "最新章节在前" },
+        { value: "oldest", text: "最早章节在前" },
+      ],
+      default: "newest",
     },
   };
 
@@ -200,6 +209,20 @@ class Roum30 extends ComicSource {
         }
       },
     },
+    {
+      title: "新作人气排行",
+      type: "multiPageComicList",
+      load: async (page) => {
+        const response = await Network.get(this.baseUrl + "/books/new?sort=popular&page=" + (page || 1), this.requestHeaders);
+        if (response.status !== 200) throw new Error("肉漫屋：人气榜请求失败（HTTP " + response.status + "）。");
+        const document = new HtmlDocument(response.body);
+        try {
+          return { comics: this.parseComicList(document), maxPage: this.getMaxPage(document, page || 1) };
+        } finally {
+          document.dispose();
+        }
+      },
+    },
   ];
 
   category = {
@@ -208,20 +231,23 @@ class Roum30 extends ComicSource {
       {
         name: "分类",
         type: "fixed",
-        categories: ["全部漫画", "连载中", "新上架"],
+        categories: ["全部漫画", "连载中", "已完结", "新上架"],
         itemType: "category",
-        categoryParams: ["all", "ongoing", "new"],
+        categoryParams: ["all", "ongoing", "completed", "new"],
       },
     ],
   };
 
   categoryComics = {
     load: async (category, param, options, page) => {
+      const sort = options?.[0]?.split("-")[0];
       const path = param === "new"
-        ? "/books/new?page=" + page
+        ? "/books/new" + (sort === "popular" ? "?sort=popular&page=" : "?page=") + page
         : param === "ongoing"
           ? "/books?continued=true&page=" + page
-          : "/books?page=" + page;
+          : param === "completed"
+            ? "/books?continued=false&page=" + page
+            : "/books?page=" + page;
       const response = await Network.get(this.baseUrl + path, this.requestHeaders);
       if (response.status !== 200) throw new Error("肉漫屋：分类列表请求失败（HTTP " + response.status + "）。");
       const document = new HtmlDocument(response.body);
@@ -231,12 +257,15 @@ class Roum30 extends ComicSource {
         document.dispose();
       }
     },
-    optionList: [],
+    optionLoader: async (category, param) => param === "new"
+      ? [{ label: "排序", options: ["latest-最新上架", "popular-新作人气"] }]
+      : [],
   };
 
   search = {
     load: async (keyword, options, page) => {
-      const url = this.baseUrl + "/search?term=" + encodeURIComponent(keyword) + "&page=" + page;
+      const sort = options?.[0]?.split("-")[0] || "views";
+      const url = this.baseUrl + "/search?term=" + encodeURIComponent(keyword) + "&sort=" + encodeURIComponent(sort) + "&page=" + page;
       const response = await Network.get(url, this.requestHeaders);
       if (response.status !== 200) throw new Error("肉漫屋：搜索失败（HTTP " + response.status + "）。");
       const document = new HtmlDocument(response.body);
@@ -270,6 +299,11 @@ class Roum30 extends ComicSource {
           if (index) chapters.set(index, roumToSimplified(node.text.trim()));
         });
         if (!chapters.size) throw new Error("肉漫屋：详情页未找到章节目录。");
+        if (this.loadSetting("chapter_order") === "oldest") {
+          const ordered = Array.from(chapters.entries()).reverse();
+          chapters.clear();
+          for (const [chapterId, chapterTitle] of ordered) chapters.set(chapterId, chapterTitle);
+        }
         return new ComicDetails({
           title,
           cover: this.resolveUrl(cover),

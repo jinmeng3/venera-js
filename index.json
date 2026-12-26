@@ -3,15 +3,15 @@
     "name": "漫小肆韩漫",
     "fileName": "jjmhw.js",
     "key": "jjmhw",
-    "version": "1.0.11",
-    "description": "漫小肆韩漫漫画源，支持自定义网站根地址"
+    "version": "1.0.12",
+    "description": "漫小肆韩漫漫画源，支持榜单、章节顺序、登录后收藏与评论"
   },
   {
     "name": "开心看漫画",
     "fileName": "kxmanhua.js",
     "key": "kxmanhua",
-    "version": "1.0.4",
-    "description": "开心看漫画源，支持分类、搜索、详情和阅读，可自定义网站根地址"
+    "version": "1.0.5",
+    "description": "开心看漫画源，支持分类筛选、周榜月榜总榜和章节顺序"
   },
   {
     "name": "包子漫画",
@@ -24,7 +24,7 @@
     "name": "肉漫屋",
     "fileName": "roum30.js",
     "key": "roum30",
-    "version": "1.0.3",
-    "description": "肉漫屋漫画源，支持分类、搜索、详情和阅读，可自定义网站根地址"
+    "version": "1.0.4",
+    "description": "肉漫屋漫画源，支持完结筛选、搜索排序、人气排行和章节顺序"
   }
 ]

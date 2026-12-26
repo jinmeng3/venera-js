@@ -54,7 +54,7 @@ function jjmToSimplified(text) {
 class Jjmhw extends ComicSource {
   name = "漫小肆韩漫";
   key = "jjmhw";
-  version = "1.0.11";
+  version = "1.0.12";
   minAppVersion = "1.0.0";
   url = "https://raw.githubusercontent.com/jinmeng3/venera-js/main/jjmhw.js";
   settings = {
@@ -63,7 +63,25 @@ class Jjmhw extends ComicSource {
       type: "input",
       default: "https://www.jjmhw9.top",
     },
+    chapter_order: {
+      title: "章节顺序",
+      type: "select",
+      options: [
+        { value: "newest", text: "最新章节在前" },
+        { value: "oldest", text: "最早章节在前" },
+      ],
+      default: "newest",
+    },
   };
+
+  get account() {
+    return {
+      loginWithWebview: {
+        url: this.baseUrl + "/login",
+        checkStatus: (url, title) => url.includes("/ucenter") && !/登录|login/i.test(title),
+      },
+    };
+  }
 
   get baseUrl() {
     const configured = this.loadSetting("site_url");
@@ -102,11 +120,13 @@ class Jjmhw extends ComicSource {
     if (!title) throw new Error("漫画卡片缺少标题。");
     const coverNode = element.querySelector(".mh-cover");
     const cover = coverNode?.attributes.style?.match(/url\(["']?(.*?)["']?\)/)?.[1] || image?.attributes["data-original"] || image?.attributes.src || "";
+    const score = element.querySelector(".mh-star")?.attributes.class?.match(/star-([0-9]+)/)?.[1];
     return {
       id,
       title,
       cover: this.resolveUrl(cover),
       description: jjmToSimplified(element.querySelector(".chapter")?.text.trim() || ""),
+      stars: score ? Number(score) : undefined,
     };
   }
 
@@ -197,6 +217,38 @@ class Jjmhw extends ComicSource {
         }
       },
     },
+    {
+      title: "排行榜",
+      type: "singlePageWithMultiPart",
+      load: async () => {
+        const response = await Network.get(this.baseUrl + "/rank", {
+          "User-Agent": this.userAgent,
+          Referer: this.baseUrl + "/",
+        });
+        if (response.status !== 200) throw new Error(`漫小肆韩漫：排行榜请求失败（HTTP ${response.status}）。`);
+        const document = new HtmlDocument(response.body);
+        try {
+          const sections = {};
+          for (const section of document.querySelectorAll("ul.top-cat > li")) {
+            const title = jjmToSimplified(section.querySelector(".title")?.text.trim() || "");
+            const seen = new Set();
+            const comics = [];
+            const items = [...section.querySelectorAll(".mh-item"), ...section.querySelectorAll(".mh-itme-top")];
+            for (const item of items) {
+              try {
+                const comic = this.parseComic(item);
+                if (!seen.has(comic.id)) { seen.add(comic.id); comics.push(comic); }
+              } catch (_) {}
+            }
+            if (title && comics.length) sections[title] = comics;
+          }
+          if (!Object.keys(sections).length) throw new Error("漫小肆韩漫：排行榜没有可识别的漫画列表。");
+          return sections;
+        } finally {
+          document.dispose();
+        }
+      },
+    },
   ];
 
   category = {
@@ -266,7 +318,113 @@ class Jjmhw extends ComicSource {
     optionList: [],
   };
 
+  favorites = {
+    multiFolder: false,
+    singleFolderForSingleComic: true,
+    allFavoritesId: "default",
+    loadComics: async (page) => {
+      if (!this.isLogged) throw new Error("请先登录漫小肆韩漫账号，再查看站内收藏。");
+      const response = await Network.get(`${this.baseUrl}/bookshelf?page=${page}`, {
+        "User-Agent": this.userAgent,
+        Referer: this.baseUrl + "/",
+      });
+      if (response.status !== 200) throw new Error(`漫小肆韩漫：收藏列表请求失败（HTTP ${response.status}）。`);
+      const document = new HtmlDocument(response.body);
+      try {
+        const comics = document.querySelectorAll(".mh-item").map((item) => {
+          try { return this.parseComic(item); } catch (_) { return null; }
+        }).filter(Boolean);
+        if (!comics.length && /用户登录|登录表单/.test(response.body)) throw new Error("漫小肆韩漫：登录状态已失效，请重新登录。");
+        const pages = document.querySelectorAll('a[href*="page="]')
+          .map((link) => Number(link.attributes.href.match(/[?&]page=([0-9]+)/)?.[1] || 0))
+          .filter((value) => value > 0);
+        return { comics, maxPage: pages.length ? Math.max(...pages) : page };
+      } finally {
+        document.dispose();
+      }
+    },
+    loadFolders: async (comicId) => {
+      const favorited = [];
+      if (comicId) {
+        const response = await Network.get(`${this.baseUrl}/book/${encodeURIComponent(comicId)}`, {
+          "User-Agent": this.userAgent,
+          Referer: this.baseUrl + "/",
+        });
+        if (response.status === 200) {
+          const document = new HtmlDocument(response.body);
+          try {
+            if (document.querySelector("#addfavor")?.attributes["data-val"] === "1") favorited.push("default");
+          } finally {
+            document.dispose();
+          }
+        }
+      }
+      return { folders: { default: "站内收藏" }, favorited };
+    },
+    addOrDelFavorite: async (comicId, folderId, isAdding) => {
+      if (!this.isLogged) throw new Error("请先登录漫小肆韩漫账号，再修改站内收藏。");
+      const body = `book_id=${encodeURIComponent(comicId)}&val=${isAdding ? "0" : "1"}`;
+      const response = await Network.post(this.baseUrl + "/addfavor", {
+        "User-Agent": this.userAgent,
+        Referer: this.baseUrl + "/book/" + encodeURIComponent(comicId),
+        Origin: this.baseUrl,
+        "X-Requested-With": "XMLHttpRequest",
+        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+      }, body);
+      if (response.status !== 200) throw new Error(`漫小肆韩漫：收藏操作失败（HTTP ${response.status}）。`);
+      let result;
+      try { result = JSON.parse(response.body); } catch (_) { throw new Error("漫小肆韩漫：收藏接口返回了无法识别的数据。"); }
+      if (Number(result.err) !== 0) throw new Error(result.msg || "漫小肆韩漫：收藏操作失败。");
+    },
+  };
+
   comic = {
+    loadComments: async (comicId) => {
+      const response = await Network.get(`${this.baseUrl}/book/${encodeURIComponent(comicId)}`, {
+        "User-Agent": this.userAgent,
+        Referer: this.baseUrl + "/",
+      });
+      if (response.status !== 200) throw new Error(`漫小肆韩漫：评论请求失败（HTTP ${response.status}）。`);
+      const document = new HtmlDocument(response.body);
+      try {
+        const comments = document.querySelectorAll(".view-comment-main .postlist > li").map((item) => {
+          const info = item.querySelector(".info");
+          const content = info?.querySelector(".content")?.text.trim() || "";
+          if (!content) return null;
+          const vote = info.querySelector(".zanbtn");
+          const timeText = info.querySelector(".bottom")?.text.trim() || "";
+          const avatar = item.querySelector(".cover img")?.attributes.src || "";
+          return {
+            userName: info.querySelector(".title")?.text.trim() || "匿名",
+            avatar: avatar ? this.resolveUrl(avatar) : undefined,
+            content: jjmToSimplified(content),
+            time: timeText.match(/[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[ T][0-9]{2}:[0-9]{2})?/)?.[0] || timeText,
+            id: vote?.attributes["data-id"] || undefined,
+            score: Number(vote?.querySelector("span")?.text.trim() || 0),
+          };
+        }).filter(Boolean);
+        return { comments, maxPage: 1 };
+      } finally {
+        document.dispose();
+      }
+    },
+    sendComment: async (comicId, subId, content) => {
+      if (!this.isLogged) throw new Error("请先登录漫小肆韩漫账号，再发表评论。");
+      if (!content.trim()) throw new Error("评论内容不能为空。");
+      const body = `book_id=${encodeURIComponent(comicId)}&comment=${encodeURIComponent(content)}`;
+      const response = await Network.post(this.baseUrl + "/commentadd", {
+        "User-Agent": this.userAgent,
+        Referer: this.baseUrl + "/book/" + encodeURIComponent(comicId),
+        Origin: this.baseUrl,
+        "X-Requested-With": "XMLHttpRequest",
+        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+      }, body);
+      if (response.status !== 200) throw new Error(`漫小肆韩漫：发表评论失败（HTTP ${response.status}）。`);
+      let result;
+      try { result = JSON.parse(response.body); } catch (_) { throw new Error("漫小肆韩漫：评论接口返回了无法识别的数据。"); }
+      if (Number(result.err) !== 0) throw new Error(result.msg || "漫小肆韩漫：发表评论失败。");
+    },
+
     loadInfo: async (id) => {
       const response = await Network.get(`${this.baseUrl}/book/${encodeURIComponent(id)}`, {
         "User-Agent": this.userAgent,
@@ -289,6 +447,11 @@ class Jjmhw extends ComicSource {
           if (chapterId) chapters.set(chapterId, jjmToSimplified(node.text.trim()));
         });
         if (!chapters.size) throw new Error("漫小肆韩漫：详情页未找到章节目录。");
+        if (this.loadSetting("chapter_order") === "oldest") {
+          const ordered = Array.from(chapters.entries()).reverse();
+          chapters.clear();
+          for (const [chapterId, chapterTitle] of ordered) chapters.set(chapterId, chapterTitle);
+        }
         const updateTime = info.querySelectorAll(".tip .block").map((node) => node.text.trim()).find((text) => /\d{4}-\d{2}-\d{2}/.test(text))?.match(/\d{4}-\d{2}-\d{2}/)?.[0] || "";
         return new ComicDetails({
           title: jjmToSimplified(title),
@@ -296,6 +459,7 @@ class Jjmhw extends ComicSource {
           description: jjmToSimplified(description),
           tags: { 作者: author ? [jjmToSimplified(author)] : [], 标签: tags.map(jjmToSimplified) },
           chapters,
+          isFavorite: document.querySelector("#addfavor")?.attributes["data-val"] === "1",
           updateTime,
           url: `${this.baseUrl}/book/${encodeURIComponent(id)}`,
         });
