@@ -54,10 +54,26 @@ function jjmToSimplified(text) {
 class Jjmhw extends ComicSource {
   name = "漫小肆韩漫";
   key = "jjmhw";
-  version = "1.0.10";
+  version = "1.0.11";
   minAppVersion = "1.0.0";
   url = "https://raw.githubusercontent.com/jinmeng3/venera-js/main/jjmhw.js";
-  baseUrl = "https://www.jjmhw9.top";
+  settings = {
+    site_url: {
+      title: "自定义网站根地址",
+      type: "input",
+      default: "https://www.jjmhw9.top",
+    },
+  };
+
+  get baseUrl() {
+    const configured = this.loadSetting("site_url");
+    const raw = typeof configured === "string" && configured.trim() ? configured.trim() : this.settings.site_url.default;
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) && !/^https?:\/\//i.test(raw)) return this.settings.site_url.default;
+    const protocol = /^http:\/\//i.test(raw) ? "http://" : "https://";
+    const host = raw.replace(/^https?:\/\//i, "").replace(/^\/\//, "").split(/[/?#]/, 1)[0];
+    return host ? `${protocol}${host}` : this.settings.site_url.default;
+  }
+
   userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
   resolveUrl(value) {
