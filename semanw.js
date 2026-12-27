@@ -1,7 +1,7 @@
 class Semanw extends ComicSource {
   name = "色漫屋";
   key = "semanw";
-  version = "1.0.0";
+  version = "1.0.1";
   minAppVersion = "1.0.0";
   url = "https://semanw.com/";
   settings = {
@@ -79,7 +79,12 @@ class Semanw extends ComicSource {
   }
 
   parseComicList(document) {
-    return document.querySelectorAll(".comics-card").map((card) => this.parseComic(card)).filter(Boolean);
+    const comics = [];
+    for (const card of document.querySelectorAll(".comics-card")) {
+      const comic = this.parseComic(card);
+      if (comic) comics.push(comic);
+    }
+    return comics;
   }
 
   getMaxPage(document, page) {
