@@ -1,7 +1,7 @@
 class Seyoumanhua extends ComicSource {
   name = "色友漫画";
   key = "seyoumanhua";
-  version = "1.0.0";
+  version = "1.0.1";
   minAppVersion = "1.0.0";
   url = "https://www.seyoumanhua.top/";
   settings = {
@@ -56,9 +56,10 @@ class Seyoumanhua extends ComicSource {
   parseComic(item) {
     const link = item.querySelector('a[href*="/comic/"]');
     const id = link?.attributes.href?.match(/\/comic\/([^/?#]+)/)?.[1];
-    const title = link?.text.trim() || item.querySelector("img")?.attributes.alt?.replace(/漫画$/, "").trim();
-    if (!id || !title) return null;
+    if (!id) return null;
     const image = item.querySelector("img");
+    const title = link?.text.trim() || image?.attributes.alt?.replace(/漫画$/, "").trim();
+    if (!title) return null;
     const latest = item.querySelector(".updata a")?.text.trim() || item.querySelector("p")?.text.trim() || "";
     return {
       id,
@@ -66,6 +67,15 @@ class Seyoumanhua extends ComicSource {
       cover: this.resolveUrl(image?.attributes["data-original"] || image?.attributes.src || ""),
       description: latest,
     };
+  }
+
+  parseComicList(items) {
+    const comics = [];
+    for (const item of items) {
+      const comic = this.parseComic(item);
+      if (comic) comics.push(comic);
+    }
+    return comics;
   }
 
   get explore() {
@@ -80,10 +90,10 @@ class Seyoumanhua extends ComicSource {
           const sections = {};
           for (const section of document.querySelectorAll(".cy_wide_list")) {
             const title = section.querySelector("span")?.text.trim();
-            const comics = section.querySelectorAll("li").map((item) => this.parseComic(item)).filter(Boolean);
+            const comics = this.parseComicList(section.querySelectorAll("li"));
             if (title && comics.length) sections[title] = comics;
           }
-          const latest = document.querySelectorAll(".cy_new_list li").map((item) => this.parseComic(item)).filter(Boolean);
+          const latest = this.parseComicList(document.querySelectorAll(".cy_new_list li"));
           if (latest.length) sections["最新更新"] = latest;
           if (!Object.keys(sections).length) throw new Error("色友漫画首页没有可识别的漫画列表。");
           return sections;
@@ -112,7 +122,7 @@ class Seyoumanhua extends ComicSource {
       if (response.status !== 200) throw new Error(`色友漫画分类请求失败（HTTP ${response.status}）。`);
       const document = new HtmlDocument(response.body);
       try {
-        const comics = document.querySelectorAll(".cy_list_mh > ul").map((item) => this.parseComic(item)).filter(Boolean);
+        const comics = this.parseComicList(document.querySelectorAll(".cy_list_mh > ul"));
         const pages = document.querySelectorAll('a[href*="page="]').map((a) => Number(a.attributes.href.match(/[?&]page=(\d+)/)?.[1])).filter(Number.isFinite);
         return { comics, maxPage: pages.length ? Math.max(...pages) : page };
       } finally {
@@ -128,7 +138,7 @@ class Seyoumanhua extends ComicSource {
       if (response.status !== 200) throw new Error(`色友漫画搜索失败（HTTP ${response.status}）。`);
       const document = new HtmlDocument(response.body);
       try {
-        const comics = document.querySelectorAll(".cy_list_mh > ul").map((item) => this.parseComic(item)).filter(Boolean);
+        const comics = this.parseComicList(document.querySelectorAll(".cy_list_mh > ul"));
         const pages = document.querySelectorAll('a[href*="page="]').map((a) => Number(a.attributes.href.match(/[?&]page=(\d+)/)?.[1])).filter(Number.isFinite);
         return { comics, maxPage: pages.length ? Math.max(...pages) : page };
       } finally {
