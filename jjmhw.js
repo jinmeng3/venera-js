@@ -26,8 +26,7 @@ const jjmT2sCharacters = jjmMakeT2SMap(JJM_T2S_CHAR_KEYS, JJM_T2S_CHAR_VALUES);
 const jjmT2sPhrases = jjmMakeT2SPhraseTrie(JJM_T2S_PHRASE_PAIRS);
 function jjmToSimplified(text) {
   if (typeof text !== "string" || !text) return text || "";
-  const normalized = Array.from(text, (character) => jjmT2sNormalization[character] || character);
-  const characters = Array.from(normalized.join(""));
+  const characters = Array.from(text, (character) => jjmT2sNormalization[character] || character);
   let output = "";
   for (let i = 0; i < characters.length;) {
     let node = jjmT2sPhrases;
@@ -54,7 +53,7 @@ function jjmToSimplified(text) {
 class Jjmhw extends ComicSource {
   name = "漫小肆韩漫";
   key = "jjmhw";
-  version = "1.0.13";
+  version = "1.0.14";
   minAppVersion = "1.0.0";
   url = "https://raw.githubusercontent.com/jinmeng3/venera-js/main/jjmhw.js";
   settings = {
@@ -146,6 +145,17 @@ class Jjmhw extends ComicSource {
       description: jjmToSimplified(element.querySelector(".chapter")?.text.trim() || ""),
       stars: score ? Number(score) : undefined,
     };
+  }
+
+  parseComicList(elements) {
+    const comics = [];
+    for (const element of elements) {
+      try {
+        const comic = this.parseComic(element);
+        if (comic) comics.push(comic);
+      } catch (_) {}
+    }
+    return comics;
   }
 
   explore = [
@@ -296,9 +306,7 @@ class Jjmhw extends ComicSource {
       if (response.status !== 200) throw new Error(`漫小肆韩漫：分类列表请求失败（HTTP ${response.status}）。`);
       const document = new HtmlDocument(response.body);
       try {
-        const comics = document.querySelectorAll(".mh-item").map((item) => {
-          try { return this.parseComic(item); } catch (_) { return null; }
-        }).filter(Boolean);
+        const comics = this.parseComicList(document.querySelectorAll(".mh-item"));
         const pages = document.querySelectorAll('a[href*="page="]')
           .map((link) => Number(link.attributes.href.match(/[?&]page=(\d+)/)?.[1] || 0))
           .filter((value) => value > 0);
@@ -323,9 +331,7 @@ class Jjmhw extends ComicSource {
       if (response.status !== 200) throw new Error(`漫小肆韩漫：搜索失败（HTTP ${response.status}）。`);
       const document = new HtmlDocument(response.body);
       try {
-        const comics = document.querySelectorAll(".mh-item").map((item) => {
-          try { return this.parseComic(item); } catch (_) { return null; }
-        }).filter(Boolean);
+        const comics = this.parseComicList(document.querySelectorAll(".mh-item"));
         const pageLinks = document.querySelectorAll('a[href*="page="]');
         const pages = pageLinks.map((link) => Number(link.attributes.href.match(/[?&]page=(\d+)/)?.[1] || 0)).filter(Number.isFinite);
         return { comics, maxPage: pages.length ? Math.max(...pages) : page };
@@ -349,9 +355,7 @@ class Jjmhw extends ComicSource {
       if (response.status !== 200) throw new Error(`漫小肆韩漫：收藏列表请求失败（HTTP ${response.status}）。`);
       const document = new HtmlDocument(response.body);
       try {
-        const comics = document.querySelectorAll(".mh-item").map((item) => {
-          try { return this.parseComic(item); } catch (_) { return null; }
-        }).filter(Boolean);
+        const comics = this.parseComicList(document.querySelectorAll(".mh-item"));
         if (!comics.length && /用户登录|登录表单/.test(response.body)) throw new Error("漫小肆韩漫：登录状态已失效，请重新登录。");
         const pages = document.querySelectorAll('a[href*="page="]')
           .map((link) => Number(link.attributes.href.match(/[?&]page=([0-9]+)/)?.[1] || 0))
