@@ -26,8 +26,7 @@ const kxT2sCharacters = kxMakeT2SMap(KX_T2S_CHAR_KEYS, KX_T2S_CHAR_VALUES);
 const kxT2sPhrases = kxMakeT2SPhraseTrie(KX_T2S_PHRASE_PAIRS);
 function kxToSimplified(text) {
   if (typeof text !== "string" || !text) return text || "";
-  const normalized = Array.from(text, (character) => kxT2sNormalization[character] || character);
-  const characters = Array.from(normalized.join(""));
+  const characters = Array.from(text, (character) => kxT2sNormalization[character] || character);
   let output = "";
   for (let i = 0; i < characters.length;) {
     let node = kxT2sPhrases;
@@ -54,7 +53,7 @@ function kxToSimplified(text) {
 class Kxmanhua extends ComicSource {
   name = "开心看漫画";
   key = "kxmanhua";
-  version = "1.0.6";
+  version = "1.0.7";
   minAppVersion = "1.0.0";
   url = "https://raw.githubusercontent.com/jinmeng3/venera-js/main/kxmanhua.js";
   settings = {
@@ -140,9 +139,14 @@ class Kxmanhua extends ComicSource {
   }
 
   parseComicList(document) {
-    return document.querySelectorAll(".product__item").map((item) => {
-      try { return this.parseComic(item); } catch (_) { return null; }
-    }).filter(Boolean);
+    const comics = [];
+    for (const item of document.querySelectorAll(".product__item")) {
+      try {
+        const comic = this.parseComic(item);
+        if (comic) comics.push(comic);
+      } catch (_) {}
+    }
+    return comics;
   }
 
   getMaxPage(document, page) {
