@@ -26,8 +26,7 @@ const roumT2sCharacters = roumMakeT2SMap(ROUM_T2S_CHAR_KEYS, ROUM_T2S_CHAR_VALUE
 const roumT2sPhrases = roumMakeT2SPhraseTrie(ROUM_T2S_PHRASE_PAIRS);
 function roumToSimplified(text) {
   if (typeof text !== "string" || !text) return text || "";
-  const normalized = Array.from(text, (character) => roumT2sNormalization[character] || character);
-  const characters = Array.from(normalized.join(""));
+  const characters = Array.from(text, (character) => roumT2sNormalization[character] || character);
   let output = "";
   for (let i = 0; i < characters.length;) {
     let node = roumT2sPhrases;
@@ -56,7 +55,7 @@ function roumToSimplified(text) {
 class Roum30 extends ComicSource {
   name = "肉漫屋";
   key = "roum30";
-  version = "1.0.5";
+  version = "1.0.6";
   minAppVersion = "1.0.0";
   url = "https://raw.githubusercontent.com/jinmeng3/venera-js/main/roum30.js";
   settings = {
